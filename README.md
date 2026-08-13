@@ -6,6 +6,18 @@ A Claude Code workspace for bug bounty research: persistent skills, recon pipeli
 - `programs/<slug>/program.md` — one file per bug bounty program: scope, rules, test accounts, tech stack. Not tracked in git (gitignored) since it holds credentials and target-specific info.
 - `ACTIVE_PROGRAM` in `.env` selects which program file Claude reads at the start of a session.
 - `.claude/skills/` — slash commands (`/recon`, `/caido-mode`) that automate recon and proxy interaction. `.claude/skills/caido-mode` is a symlink into `.agents/skills/caido-mode`, where the actual skill content lives — this is how the official [Caido skill installer](https://docs.caido.io/app/tutorials/skills) lays it out (one real copy, symlinked per agent), tracked by `skills-lock.json`. Leave the symlink in place; don't flatten it into a copy.
+- **Browse the target through Caido before running `/recon`.** Endpoint discovery and JS secrets both mine *whatever HTTP history already exists* rather than crawling live — run `/recon` against a target with no browsing history yet and those two steps come back mostly empty.
+
+## `/recon` sub-skills
+
+`/recon` runs these six sub-skills in order, writing each output to `programs/<slug>/recon/`:
+
+1. **Subdomain Enumeration** — queries certificate transparency logs (crt.sh, falling back to certspotter) to find subdomains under any wildcard scope entry, purely passively.
+2. **Endpoint Discovery** — mines Caido's HTTP history and fetched JS bundles to build a map of confirmed and inferred API endpoints.
+3. **JS Secrets** — scans the JS bundles pulled during endpoint discovery for leaked API keys, tokens, and internal URLs.
+4. **Surface Map** — queries the Wayback Machine's CDX API for historical URLs on in-scope domains, surfacing old endpoints that were never browsed live.
+5. **Header Audit** — sends a HEAD request to each in-scope domain to catch missing/weak security headers and CORS misconfigurations.
+6. **Content Discovery** — runs a rate-limited `ffuf` wordlist scan against in-scope base paths to find hidden admin panels, API versions, and debug endpoints.
 
 ## Setup
 
